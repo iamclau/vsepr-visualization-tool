@@ -68,15 +68,36 @@
     <div class="sv-head">
       <div>
         <h2 style="margin:0">Lewis structure → VSEPR: step by step</h2>
-        <p class="sv-sub">Type a molecule with one central atom. For ions, add the charge at the end: NO3-, NH4+, SO4^2-.</p>
+        <p class="sv-sub">Type a formula or a name: SF4, NO3-, CH3CH2OH, C3H8, acetic acid, benzene. Or build the molecule yourself.</p>
       </div>
       <div class="sv-form" role="search">
-        <label for="svIn" class="sr">Molecule formula</label>
-        <input id="svIn" type="text" placeholder="e.g. SF4 or NO3-" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="svErr">
+        <label for="svIn" class="sr">Molecule formula or name</label>
+        <input id="svIn" type="text" placeholder="e.g. SF4, CH3CH2OH, acetone" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="svErr">
         <button type="button" class="primary" id="svGo">Solve</button>
+        <button type="button" id="svBuild">✎ Build</button>
+        <span class="seg" role="group" aria-label="How much to show">
+          <button type="button" id="svModeSteps" class="on">Step by step</button><button type="button" id="svModeFinal">Finished structure</button>
+        </span>
       </div>
     </div>
+    <div class="sv-sug" id="svSug" aria-live="polite"></div>
     <div class="sv-err" id="svErr" role="alert"></div>
+    <div class="ed" id="edPanel" hidden>
+      <div class="ed-bar">
+        <span class="ed-els" id="edEls"></span>
+        <button type="button" id="edBenz">⬡ Benzene ring</button>
+        <button type="button" id="edHex">⬡ 6-carbon ring</button>
+        <button type="button" id="edErase">Erase</button>
+        <button type="button" id="edUndo">Undo</button>
+        <button type="button" id="edClear">Clear</button>
+      </div>
+      <svg id="edSvg" viewBox="0 0 640 300" role="application" aria-label="Molecule drawing area"></svg>
+      <div class="ed-foot">
+        <span class="ed-help">Click an atom to attach another. Drag between two atoms to join them. Click a bond for double or triple. Hydrogens fill in on their own.</span>
+        <span id="edInfo"></span>
+        <button type="button" class="primary" id="edGo">Solve this structure</button>
+      </div>
+    </div>
     <div class="sv-body" id="svBody">
       <div class="sv-steps">
         <ol class="sv-list" id="svList"></ol>
@@ -100,7 +121,7 @@
           <div class="labels" id="sv3lab"></div>
           <div class="sv3-over" id="sv3over"></div>
           <div class="vempty" id="sv3wait">The 3D view appears once you reach the VSEPR steps.</div>
-          <div class="vtools"><button type="button" class="fsbtn" data-fs="sv3wrap" title="Full screen">⛶ Full screen</button></div>
+          <div class="vtools"><button type="button" id="svZin" title="Zoom in">+</button><button type="button" id="svZout" title="Zoom out">−</button><button type="button" class="fsbtn" data-fs="sv3wrap" title="Full screen">⛶ Full screen</button></div>
         </div>
         <button type="button" id="svOpen" class="sv-open">Open this shape in the 3D builder above ↑</button>
       </div>
@@ -109,6 +130,8 @@
 
 </div>
 
+<script src="js/chem.js"></script>
+<script src="js/organic.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

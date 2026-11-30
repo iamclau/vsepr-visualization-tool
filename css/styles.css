@@ -99,8 +99,8 @@ sub { font-size: 0.72em; }
 .solver { display: grid; gap: 8px; }
 .sv-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; }
 .sv-sub { margin: 2px 0 0; color: var(--muted); font-size: 0.86rem; }
-.sv-form { display: flex; gap: 6px; }
-.sv-form input { font: inherit; font-family: var(--font-mono); font-size: 1rem; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); width: 150px; }
+.sv-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sv-form input { font: inherit; font-family: var(--font-mono); font-size: 1rem; padding: 6px 10px; border: 1px solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink); width: 230px; }
 .sv-err { color: var(--err); font-size: 0.9rem; min-height: 0; }
 .sv-err:empty { display: none; }
 .sv-body { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: stretch; }
@@ -158,3 +158,40 @@ body.noscroll { overflow: hidden; }
 .labels span.dl { color: #f0a04e; background: none; font-size: 0.9rem; }
 .labels span.net { color: #c792ea; font-size: 0.9rem; }
 .labels span.cancel { color: #4cc472; font-size: 1rem; }
+
+/* ---------- multi-atom molecules: suggestions, mode switch, tables, editor ---------- */
+.seg { display: inline-flex; }
+.seg button { border-radius: 0; margin-left: -1px; }
+.seg button:first-child { border-radius: 7px 0 0 7px; margin-left: 0; }
+.seg button:last-child { border-radius: 0 7px 7px 0; }
+.seg button.on, #svBuild.on, .ed-bar button.on { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); border-color: var(--accent); color: #fff; }
+.sv-sug { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0 2px; }
+.sv-sug:empty { display: none; }
+.sv-sug > span { color: var(--muted); font-size: 0.9rem; }
+.sv-sug button { display: inline-flex; flex-direction: column; align-items: flex-start; padding: 5px 12px; border-color: var(--accent); }
+.sv-sug button b { font-family: var(--font-mono); font-size: 1.02rem; }
+.sv-sug button i { font-style: normal; color: var(--muted); font-size: 0.78rem; }
+.sv-sug button:hover { background: color-mix(in srgb, var(--accent) 22%, var(--surface)); }
+.sv-body.finalmode { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.sv-body.finalmode .sv-steps { display: none; }
+.sv-text table.grid { width: 100%; font-family: var(--font-body); margin-top: 8px; }
+.sv-text table.grid th { text-align: left; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); padding: 2px 10px 3px 0; border-bottom: 1px solid var(--line); }
+.sv-text table.grid td { padding: 3px 10px 3px 0; border-bottom: 1px solid var(--line); }
+.fg { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 0; }
+.fg .fgdot { flex: none; width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; }
+.fg code { font-family: var(--font-mono); color: var(--muted); margin-left: 4px; }
+.fg span { color: var(--muted); font-size: 0.86rem; }
+.sv-draw .hit { cursor: pointer; }
+#sv3 { cursor: grab; }
+.labels span.hl { color: #2a2f38; font-size: 0.66rem; text-shadow: none; }
+.labels span.grp { font-family: var(--font-body); font-size: 0.82rem; background: rgba(0,0,0,0.65); padding: 0 5px; border-radius: 4px; }
+.ed { border: 1px solid var(--line); border-radius: 10px; padding: 8px; margin: 6px 0 10px; background: var(--bg); }
+.ed[hidden] { display: none; }
+.ed-bar, .ed-foot { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ed-els { display: inline-flex; gap: 4px; margin-right: 6px; }
+.ed-els button { min-width: 34px; font-weight: 700; font-family: var(--font-mono); }
+#edSvg { display: block; width: 100%; max-width: 860px; margin: 8px auto; aspect-ratio: 640 / 300; background: var(--surface); border: 1px dashed var(--line); border-radius: 8px; touch-action: none; cursor: crosshair; user-select: none; }
+.ed-help { color: var(--muted); font-size: 0.84rem; flex: 1 1 260px; }
+#edInfo { font-family: var(--font-mono); font-size: 0.92rem; }
+#edInfo .warn { color: var(--warn); font-family: var(--font-body); }
+#edGo:disabled { opacity: 0.45; cursor: default; }

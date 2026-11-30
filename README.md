@@ -38,6 +38,19 @@ The 2D Lewis drawing updates at every step, with a running electron tally.
 
 ![Lewis structure solver for nitrate](docs/screenshot-solver.png)
 
+
+## Molecules with more than one central atom
+
+The solver also handles organic molecules: chains, branches, rings and functional groups.
+
+- **Type it any way**: a name (`ethanol`, `acetic acid`, `benzene`), a condensed formula (`CH3CH2OH`, `(CH3)2CHOH`, `CH2=CHCOOH`), a plain formula (`C3H8`, `C2H6O`), or SMILES (`CC(=O)O`, `c1ccccc1`).
+- **Most-likely suggestions**: loose input is turned into a specific structure the student clicks to confirm. `h20` suggests H₂O, `C3H8` suggests CH₃CH₂CH₃, and `C2H6O` offers both ethanol and dimethyl ether.
+- **Build it**: a click-to-draw editor. Pick an element, click to attach atoms, click a bond to make it double or triple. Hydrogens fill in automatically.
+- **Step by step or finished**: 11 steps (count electrons, connect the atoms, single bonds, lone pairs, double bonds, check, functional groups, domains and shape for every central atom, bond polarity, molecular polarity), or the finished structure on one screen.
+- **Full 3D model**: ball-and-stick with lone pairs. Click any atom to see its own VSEPR shape and bond angle.
+
+How it works: `js/chem.js` stores a molecule as a list of atoms and bonds, reads the different input formats into that form, finds rings and functional groups, lays the atoms out for the 2D drawing, and works out 3D positions by giving every atom its VSEPR angles. `js/organic.js` turns that into the steps, drawings and editor. `js/app.js` is the chart, the 3D builder and the one-central-atom solver.
+
 ## How the solver works
 
 - **Parsing:** reads formulas like `SF4`, `NO3-`, `CO3^2-`, `CO₃²⁻` or `SO4 2-`.
@@ -69,7 +82,7 @@ Add a `#` part to the address to open the tool on a specific shape or molecule:
 | `…/vsepr-visualization-tool/#shape=4-1` | The 3D view, filling the window, on 4 domains with 1 lone pair (trigonal pyramidal). The numbers match the chart: domains, then lone pairs. |
 | `#shape=4-1&build=1` | The same shape, built one domain at a time |
 | `#shape=4-1&full=0` | Selects the shape without filling the window |
-| `#solve=PCl3` | The Lewis structure solver, started on PCl₃ (`&step=8` opens step 8, `&step=last` the final step) |
+| `#solve=PCl3` (or a name, `#solve=ethanol`; add `&view=final` for the finished structure) | The Lewis structure solver, started on PCl₃ (`&step=8` opens step 8, `&step=last` the final step) |
 
 Valid shapes: 2-0, 3-0, 3-1, 4-0, 4-1, 4-2, 5-0, 5-1, 5-2, 5-3, 6-0, 6-1, 6-2, 6-3, 6-4.
 

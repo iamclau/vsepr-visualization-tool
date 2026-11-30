@@ -390,7 +390,7 @@
       camera.lookAt(0, 0, 0);
       renderer.render(scene, camera);
       const cv = $("cv"), w = cv.clientWidth, h = cv.clientHeight, pv = new THREE.Vector3();
-      $("labels").innerHTML = labels.map(l => { pv.copy(l.p).project(camera); return `<span class="${l.cls || ""}" style="left:${((pv.x + 1) / 2 * w).toFixed(1)}px;top:${((1 - pv.y) / 2 * h).toFixed(1)}px">${l.t}</span>`; }).join("");
+      $("labels").innerHTML = labels.map(l => { pv.copy(l.p).project(camera); return `<span class="${l.cls || ""}" style="${l.color ? "color:" + l.color + ";" : ""}left:${((pv.x + 1) / 2 * w).toFixed(1)}px;top:${((1 - pv.y) / 2 * h).toFixed(1)}px">${l.t}</span>`; }).join("");
     }
     requestAnimationFrame(frame);
   }
@@ -743,6 +743,7 @@
       g += `<path d="M ${bx0 + 10} ${by0} h -10 v ${by1 - by0} h 10 M ${bx1 - 10} ${by0} h 10 v ${by1 - by0} h -10" fill="none" stroke="${ink}" stroke-width="2.4"/>`;
       g += `<text x="${bx1 + 5}" y="${by0 + 4}" font-size="20" font-weight="700" fill="${ink}" font-family="${font}">${supCharge(sol.charge)}</text>`;
     }
+    svg.setAttribute("viewBox", "-190 -150 380 300");
     svg.innerHTML = `<g transform="translate(${(-cx).toFixed(1)} ${(-cy).toFixed(1)})">${g}</g>`;
   }
 
@@ -767,7 +768,7 @@
   function build3D(sol, view) {
     if (!M.ok) return;
     while (M.g.children.length) M.g.remove(M.g.children[0]);
-    M.labels = [];
+    M.labels = []; M.pickable = []; M.dist = 7.6;
     const b = sol.b, e = sol.e, sn = b + e;
     const center = new THREE.Mesh(new THREE.SphereGeometry(0.42, 36, 28), new THREE.MeshPhongMaterial({ color: CPK[sol.central] ?? A_COL, shininess: 60 }));
     M.g.add(center); M.labels.push({ p: new THREE.Vector3(), t: sol.central });
@@ -854,57 +855,104 @@
   }
   function frame3D() {
     if (M.ok && M.vis && M.show) {
-      if (!M.drag()) M.az += 0.005;
-      const c = Math.cos(M.el), D = 7.6;
+      if (!M.drag() && !(SV.sol && SV.sol.org && SV.sol.sel !== null)) M.az += 0.005;
+      const c = Math.cos(M.el), D = (M.dist || 7.6) * (M.zoom || 1);
       M.c.position.set(D * c * Math.cos(M.az), D * c * Math.sin(M.az), D * Math.sin(M.el)); M.c.lookAt(0, 0, 0);
       M.r.render(M.s, M.c);
       const cv = $("sv3"), w = cv.clientWidth, h = cv.clientHeight, pv = new THREE.Vector3();
-      $("sv3lab").innerHTML = M.labels.map(l => { pv.copy(l.p).project(M.c); return `<span class="${l.cls || ""}" style="left:${((pv.x + 1) / 2 * w).toFixed(1)}px;top:${((1 - pv.y) / 2 * h).toFixed(1)}px">${l.t}</span>`; }).join("");
+      $("sv3lab").innerHTML = M.labels.map(l => { pv.copy(l.p).project(M.c); return `<span class="${l.cls || ""}" style="${l.color ? "color:" + l.color + ";" : ""}left:${((pv.x + 1) / 2 * w).toFixed(1)}px;top:${((1 - pv.y) / 2 * h).toFixed(1)}px">${l.t}</span>`; }).join("");
     }
     requestAnimationFrame(frame3D);
   }
   requestAnimationFrame(frame3D);
 
   // ---------- solver UI ----------
-  const SV = { sol: null, i: 0 };
-  function solve(f) {
-    if (!f.trim()) { svEmpty(); $("svErr").textContent = "Type a molecule first, like SF4."; return; }
-    const sol = solveLewis(f);
-    if (sol.err) { svEmpty(); $("svErr").textContent = sol.err; return; }
+  // SV.sol is either a one-central-atom solution (from solveLewis) or a multi-atom one (sol.org, from organic.js)
+  const SV = { sol: null, i: 0, mode: "steps" };
+  const ORG = window.ORG({ $, M, CPK, viewTitle, shapeInfo, titleCase, EG, POLCOL, POLNAME, ELCOL, solveLewis, geo, arrow3,
+    isOrg: () => !!(SV.sol && SV.sol.org && M.show),
+    pick: i => { const sol = SV.sol; if (!sol || !sol.org) return; sol.sel = i === null || sol.sel === i ? null : i; M.view = null; showStep(SV.i); },
+    run: (r, typed) => { $("svIn").value = typed; $("svSug").innerHTML = ""; start(r.sol); } });
+  const stepsOf = sol => SV.mode === "final" ? (sol.finalSteps || (sol.finalSteps = singleFinal(sol))) : sol.steps;
+  function singleFinal(sol) {
+    const last = sol.steps[sol.steps.length - 1], sn = sol.b + sol.e, info = shapeInfo(sol.b, sol.e);
+    return [{ name: sol.name ? titleCase(sol.name) : sol.pretty, final: true, draw: last.draw, view: "polar", vsepr: true, tally: `${sn} domains: ${sol.b} bonded atom${sol.b === 1 ? "" : "s"}, ${sol.e} lone pair${sol.e === 1 ? "" : "s"}`,
+      text: `${sol.name ? `<div class="sv-formula">${sol.pretty}</div>` : ""}<table class="grid"><tr><th>Atom</th><th>Domains</th><th>Shape</th><th>Angle</th></tr><tr><td><b>${sol.central}</b></td><td>${sn} (${sol.b} + ${sol.e} LP)</td><td>${viewTitle(sol.b, sol.e)}</td><td>${info.ang || "—"}</td></tr></table><div class="pol ${sol.pol.polar ? "pol-yes" : "pol-no"}" style="margin-top:8px">${sol.pol.polar ? "POLAR" : "NONPOLAR"}</div>` }];
+  }
+  function start(sol) {
     $("svErr").textContent = "";
-    SV.sol = sol; SV.i = 0;
-    $("svList").innerHTML = sol.steps.map((s, k) => `<li><button type="button" data-k="${k}"><span class="n">${k + 1}</span>${s.name}</button></li>`).join("");
+    SV.sol = sol; SV.i = 0; if (sol.org) sol.sel = null;
+    renderList(); M.view = null; showStep(0);
+  }
+  function renderList() {
+    const steps = stepsOf(SV.sol);
+    $("svBody").classList.toggle("finalmode", SV.mode === "final");
+    $("svList").innerHTML = steps.map((s, k) => `<li><button type="button" data-k="${k}"><span class="n">${k + 1}</span>${s.name}</button></li>`).join("");
     $("svList").querySelectorAll("button").forEach(b => b.addEventListener("click", () => showStep(+b.dataset.k)));
-    M.view = null;
-    showStep(0);
+  }
+  // pickFirst: for direct links, take the most likely suggestion without asking
+  function solve(f, pickFirst) {
+    const r = ORG.interpret(f);
+    $("svSug").innerHTML = "";
+    if (r.kind === "err") { svEmpty(); $("svErr").textContent = r.msg; return; }
+    if (r.kind === "ask") {
+      if (pickFirst) { start(r.opts[0].run.sol); return; }
+      svEmpty(); $("svErr").textContent = "";
+      $("svSug").innerHTML = `<span>${r.opts.length === 1 ? "Did you mean" : "Most likely"}:</span>` + r.opts.map((o, k) => `<button type="button" data-k="${k}"><b>${o.label}</b>${o.sub ? `<i>${o.sub}</i>` : ""}</button>`).join("");
+      $("svSug").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { const o = r.opts[+b.dataset.k]; $("svSug").innerHTML = ""; start(o.run.sol); }));
+      return;
+    }
+    start(r.sol);
   }
   function showStep(k) {
     const sol = SV.sol; if (!sol) return;
-    SV.i = Math.max(0, Math.min(sol.steps.length - 1, k));
-    const s = sol.steps[SV.i];
+    const steps = stepsOf(sol);
+    SV.i = Math.max(0, Math.min(steps.length - 1, k));
+    const s = steps[SV.i];
     $("svList").querySelectorAll("li").forEach((li, j) => { li.className = j < SV.i ? "done" : j === SV.i ? "cur" : "later"; });
-    $("svName").textContent = `Step ${SV.i + 1} of ${sol.steps.length}: ${s.name}`;
+    $("svName").textContent = s.final ? s.name : `Step ${SV.i + 1} of ${steps.length}: ${s.name}`;
     $("svText").innerHTML = s.text;
-    $("svTally").textContent = `${sol.pretty} · ${s.tally}`;
-    drawLewis(sol, s.draw);
-    const view = s.view || null, last = !!s.vsepr, sn = sol.b + sol.e;
-    M.show = !!view; $("sv3wait").hidden = !!view; $("svOpen").disabled = !last;
-    if (view && M.view !== view + sol.raw) { build3D(sol, view); M.view = view + sol.raw; }
-    const sub = `<span>${sn} domain${sn === 1 ? "" : "s"} (${sol.b} bond${sol.b === 1 ? "" : "s"}, ${sol.e} lone pair${sol.e === 1 ? "" : "s"}) · ${sol.pretty}</span>`;
-    const polTitle = sol.pol ? `<b style="color:${sol.pol.polar ? "#ff6b6b" : "#4cc472"}">${sol.pol.polar ? "Polar" : "Nonpolar"}</b> · ` : "";
-    $("sv3over").innerHTML = !view ? "" : view === "eg" ? (sn >= 2 ? `${titleCase(EG[sn])}` : "Linear") + sub : view === "polar" ? polTitle + viewTitle(sol.b, sol.e) + sub : viewTitle(sol.b, sol.e) + sub;
+    $("svTally").textContent = s.final ? s.tally : `${sol.pretty} · ${s.tally}`;
+    if (sol.org) ORG.draw(sol, s.draw); else drawLewis(sol, s.draw);
+    const view = s.view || null, sn = sol.org ? 0 : sol.b + sol.e;
+    M.show = !!view; $("sv3wait").hidden = !!view;
+    const key = view + sol.raw + (sol.org ? "|" + sol.sel : "");
+    if (view && M.view !== key) { if (sol.org) ORG.build3D(sol, view); else build3D(sol, view); M.view = key; }
+    if (sol.org) {
+      $("sv3over").innerHTML = view ? ORG.overlay(sol, view) : "";
+      const ok = !!view && sol.sel !== null && sol.mol.atoms[sol.sel].nb.length >= 2;
+      $("svOpen").disabled = !ok; $("svOpen").textContent = ok ? `Open ${sol.lab[sol.sel]}'s shape in the 3D builder above ↑` : "Click a central atom, then open its shape in the 3D builder above ↑";
+    } else {
+      const sub = `<span>${sn} domain${sn === 1 ? "" : "s"} (${sol.b} bond${sol.b === 1 ? "" : "s"}, ${sol.e} lone pair${sol.e === 1 ? "" : "s"}) · ${sol.pretty}</span>`;
+      const polTitle = sol.pol ? `<b style="color:${sol.pol.polar ? "#ff6b6b" : "#4cc472"}">${sol.pol.polar ? "Polar" : "Nonpolar"}</b> · ` : "";
+      $("sv3over").innerHTML = !view ? "" : view === "eg" ? (sn >= 2 ? `${titleCase(EG[sn])}` : "Linear") + sub : view === "polar" ? polTitle + viewTitle(sol.b, sol.e) + sub : viewTitle(sol.b, sol.e) + sub;
+      $("svOpen").disabled = !s.vsepr; $("svOpen").textContent = "Open this shape in the 3D builder above ↑";
+    }
     if (!view && M.ok) { $("sv3lab").innerHTML = ""; M.r.clear(); }
-    $("svPrev").disabled = SV.i === 0; $("svNext").disabled = SV.i === sol.steps.length - 1; $("svAll").disabled = false;
+    $("svPrev").disabled = SV.i === 0; $("svNext").disabled = SV.i === steps.length - 1; $("svAll").disabled = false;
   }
+  function setMode(mode) {
+    SV.mode = mode;
+    $("svModeSteps").classList.toggle("on", mode === "steps"); $("svModeFinal").classList.toggle("on", mode === "final");
+    if (SV.sol) { renderList(); M.view = null; showStep(0); }
+  }
+  $("svModeSteps").addEventListener("click", () => setMode("steps"));
+  $("svModeFinal").addEventListener("click", () => setMode("final"));
   // plain button + Enter key (a <form> submit is blocked inside sandboxed frames like Schoology's)
   $("svGo").addEventListener("click", () => solve($("svIn").value));
   $("svIn").addEventListener("keydown", ev => { if (ev.key === "Enter") { ev.preventDefault(); solve($("svIn").value); } });
+  $("svBuild").addEventListener("click", () => { const p = $("edPanel"); p.hidden = !p.hidden; $("svBuild").classList.toggle("on", !p.hidden); });
   $("svPrev").addEventListener("click", () => showStep(SV.i - 1));
   $("svNext").addEventListener("click", () => showStep(SV.i + 1));
-  $("svAll").addEventListener("click", () => SV.sol && showStep(SV.sol.steps.length - 1));
+  $("svAll").addEventListener("click", () => SV.sol && showStep(stepsOf(SV.sol).length - 1));
+  $("svZin").addEventListener("click", () => { M.zoom = Math.max(0.45, (M.zoom || 1) / 1.2); });
+  $("svZout").addEventListener("click", () => { M.zoom = Math.min(2.2, (M.zoom || 1) * 1.2); });
   $("svOpen").addEventListener("click", () => {
     const sol = SV.sol; if (!sol) return;
-    stopPlay(); target = { b: sol.b, e: sol.e }; ST.ex = -1; ST.custom = null; ST.pendingCustom = [sol.pretty, sol.central, sol.outer.slice()]; playBuild(sol.b, sol.e);
+    let b, e, custom;
+    if (sol.org) { const a = sol.mol.atoms[sol.sel]; b = a.nb.length; e = a.lp; custom = [`${sol.lab[sol.sel]} in ${sol.prettyCond}`, a.el, a.nb.map(n => sol.mol.atoms[n.j].el)]; }
+    else { b = sol.b; e = sol.e; custom = [sol.pretty, sol.central, sol.outer.slice()]; }
+    stopPlay(); target = { b, e }; ST.ex = -1; ST.custom = null; ST.pendingCustom = custom; playBuild(b, e);
     document.getElementById("dash").scrollIntoView({ behavior: "smooth" });
   });
   // empty state (at start, and after an entry that can't be solved)
@@ -913,13 +961,11 @@
     $("svList").innerHTML = ""; $("svSvg").innerHTML = ""; $("sv3over").innerHTML = ""; $("sv3lab").innerHTML = "";
     M.show = false; if (M.ok) M.r.clear(); $("sv3wait").hidden = false;
     $("svName").textContent = "Enter a molecule to begin";
-    $("svText").innerHTML = "Type a formula above and press <b>Solve</b> (or Enter). Each step of the Lewis structure appears here, then the 3D shape below.";
+    $("svText").innerHTML = "Type a formula or a name above and press <b>Solve</b> (or Enter), or press <b>Build</b> to draw the molecule yourself.";
     $("svTally").textContent = "—";
     ["svPrev", "svNext", "svAll", "svOpen"].forEach(id => { $(id).disabled = true; });
   }
   svEmpty();
-
-
 
   // ---------- Full screen (browser full screen, or fill the window if the page isn't allowed to) ----------
   function fsLabel() {
@@ -969,7 +1015,8 @@
   // #shape=4-1         open the 3D view full-window on 4 domains, 1 lone pair (same numbering as the chart)
   // #shape=4-1&build=1 same, but watch it build one domain at a time
   // #shape=4-1&full=0  select the shape without filling the window
-  // #solve=PCl3        run the Lewis structure solver on a formula (&step=8 opens step 8, &step=last the final step)
+  // #solve=PCl3        run the Lewis structure solver on a formula or name (&step=8 opens step 8, &step=last the final step,
+  //                    &view=final shows the finished structure instead of the steps)
   function applyLink() {
     const raw = (location.hash || "").replace(/^#/, "") || (location.search || "").replace(/^\?/, "");
     if (!raw) return;
@@ -985,9 +1032,10 @@
     const f = p.get("solve");
     if (f) {
       document.querySelectorAll(".maxed").forEach(unmax);
-      $("svIn").value = f; solve(f);
+      if (p.get("view") === "final") setMode("final");
+      $("svIn").value = f; solve(f, true);
       const st = p.get("step");
-      if (SV.sol && st) showStep(st === "last" ? SV.sol.steps.length - 1 : (parseInt(st, 10) || 1) - 1);
+      if (SV.sol && st) showStep(st === "last" ? stepsOf(SV.sol).length - 1 : (parseInt(st, 10) || 1) - 1);
       $("solver").scrollIntoView();
     }
   }
