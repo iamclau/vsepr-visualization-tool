@@ -150,3 +150,12 @@ body.noscroll { overflow: hidden; }
 .viewer-card .canvas-wrap { flex: 1 1 0; min-height: 0; }
 .dash.fit .facts { flex: 0 1 auto; min-height: 0; overflow: auto; }
 @media (max-width: 999px) { .dcol > .viewer-card { flex: none; height: 62vh; min-height: 320px; } }
+
+/* ===== Polarity ===== */
+.pol { display: flex; width: fit-content; flex-direction: column; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; padding: 6px 14px; border-radius: 8px; margin-bottom: 8px; border: 2px solid; }
+.pol span { font-size: 0.85rem; font-weight: 400; letter-spacing: 0; }
+.pol-yes { color: #ff6b6b; border-color: #ff6b6b; background: rgba(255,107,107,0.1); }
+.pol-no { color: #4cc472; border-color: #4cc472; background: rgba(76,196,114,0.1); }
+.labels span.dl { color: #f0a04e; background: none; font-size: 0.9rem; }
+.labels span.net { color: #c792ea; font-size: 0.9rem; }
+.labels span.cancel { color: #4cc472; font-size: 1rem; }

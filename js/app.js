@@ -432,6 +432,56 @@
     return { atoms, order, charge };
   }
 
+  // ---------- Polarity ----------
+  const POLNAME = { non: "nonpolar", polar: "polar", very: "very polar" };
+  const POLCOL = { non: "#9aa3b3", polar: "#f0a04e", very: "#ff6b6b" };
+  const LP_LOPSIDED = ["3-1", "4-1", "4-2", "5-1", "5-2", "6-1", "6-3"];
+  function polarity(central, outer, b, e, charge) {
+    const bonds = outer.map(el => { const d = Math.round((ENEG[el] - ENEG[central]) * 100) / 100, a = Math.abs(d); return { el, d, a, cls: a < 0.4 ? "non" : a <= 1.7 ? "polar" : "very" }; });
+    const types = []; bonds.forEach(bt => { if (!types.some(t => t.el === bt.el)) types.push({ el: bt.el, d: Math.abs(bt.d), cls: bt.cls }); });
+    const anyPolar = bonds.some(bt => bt.cls !== "non");
+    const sn = b + e, key = sn + "-" + e;
+    let perm = outer.map((_, i) => i), net = [0, 0, 0], mag = 0;
+    if (b >= 2) {
+      const lp = new Set(LPORDER[sn].slice(0, e)), bs = SLOTS[sn].map((v, i) => i).filter(i => !lp.has(i));
+      const sum = pm => { const v = [0, 0, 0]; pm.forEach((oi, k) => { const dir = SLOTS[sn][bs[k]]; for (let q = 0; q < 3; q++) v[q] += bonds[oi].d * dir[q]; }); return v; };
+      // try every arrangement of different outer atoms; real molecules take the most balanced one (e.g. F axial in PCl3F2)
+      const seen = new Set(), best = { m: Infinity };
+      const go = (cur, left) => {
+        if (!left.length) { const sig = cur.map(i => outer[i]).join(","); if (seen.has(sig)) return; seen.add(sig); const v = sum(cur), m = Math.hypot(...v); if (m < best.m - 1e-9) { best.m = m; best.p = cur.slice(); best.v = v; } return; }
+        left.forEach((x, j) => go(cur.concat(x), left.filter((_, k) => k !== j)));
+      };
+      go([], outer.map((_, i) => i));
+      perm = best.p; net = best.v; mag = best.m;
+    }
+    const lopsided = LP_LOPSIDED.includes(key);
+    const same = new Set(outer).size === 1;
+    let polar, why;
+    const shapeName = b >= 2 ? shapeInfo(b, e).name.toLowerCase().replace("t-shaped", "T-shaped") : "linear";
+    const lpPhrase = e === 1 ? `The lone pair on ${central} makes` : `The ${e} lone pairs on ${central} make`;
+    const allOuter = b === 2 ? "Both outer atoms" : `All ${b} outer atoms`;
+    if (b < 2) {
+      polar = anyPolar;
+      why = polar ? `There is only one bond, and it's polar, so nothing can cancel it. The ${bonds[0].d > 0 ? outer[0] : central} end is δ−.` : `There is only one bond, and it's nonpolar (ΔEN ${bonds[0].a.toFixed(2)}), so the molecule is nonpolar.`;
+    } else if (lopsided) {
+      polar = true;
+      why = `${lpPhrase} the shape <b>lopsided</b> (${shapeName}). The bonds all lean to one side, so their pulls can't balance${anyPolar ? "" : ", even though each bond is only weakly polar"}. Result: <b>polar</b>.`;
+    } else if (mag > 0.15) {
+      polar = true;
+      const list = [...new Set(outer)].map(el => `${el} (ΔEN ${Math.abs(ENEG[el] - ENEG[central]).toFixed(2)})`).join(", ");
+      why = `The shape (${shapeName}) is balanced, but the outer atoms are <b>not all the same</b>: ${list}. Their pulls are <b>unequal</b>, so they don't cancel. Result: <b>polar</b>.`;
+    } else if (!same && anyPolar) {
+      polar = false;
+      why = `The outer atoms aren't all the same, but they sit where their pulls still balance (each pull is matched by an equal one on the opposite side). Result: <b>nonpolar</b>.`;
+    } else if (!anyPolar) {
+      polar = false;
+      why = `None of the bonds are polar, so there is nothing to cancel. Result: <b>nonpolar</b>.`;
+    } else {
+      polar = false;
+      why = `${allOuter} are ${outer[0]}, spread evenly around ${central} (${shapeName}). <b>Equal pulls</b> in balanced directions cancel out${e === 3 ? ", and the 3 lone pairs are spread evenly around the middle, so they balance too" : e ? `, and the ${e} lone pairs sit opposite each other, so they balance too` : ""}. Result: <b>nonpolar</b>.`;
+    }
+    return { bonds, types, anyPolar, perm, net, mag, polar, lopsided, why };
+  }
   const pl0 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const ELCOL = ["#6fa8ff", "#ff6b6b", "#5fd38d", "#f0b04e", "#c792ea", "#4dd0e1"];
   function solveLewis(raw) {
@@ -562,8 +612,18 @@
     else t10 = `Split the domains: ${pl(b, "bonded atom")} (X, circled blue) and ${pl(e, "lone pair")} (E, circled gold), so it's <b>${axe(b, e)}</b>.<br><br>Lone pairs push on the bonds but aren't part of the shape's name, so name the shape from the <b>atoms only</b>: <b>${info.name.toLowerCase()}</b>.<br>Bond angle: ${info.ang}. Hybridization: ${HYB[sn]}.${sn === 5 ? " Lone pairs take the middle (equatorial) positions." : sn === 6 && e === 2 ? " The two lone pairs sit opposite each other." : ""}`;
     steps.push({ name: "Lone pairs vs. atoms → second name (shape)", draw: { phase: "final", st: snap(), fc, hl: "split" }, view: "shape", vsepr: true,
       tally: b < 2 ? "Linear (two atoms)" : `${axe(b, e)} → ${viewTitle(b, e)}`, text: t10 });
+    // steps 11-12: polarity
+    const pol = polarity(central, outer, b, e, charge);
+    steps[steps.length - 1].vsepr = true;
+    const enRow = bt => `<tr><td><b>${central}–${bt.el}</b></td><td>${ENEG[bt.el].toFixed(2)} vs ${ENEG[central].toFixed(2)}</td><td>ΔEN = ${bt.d.toFixed(2)}</td><td style="color:${POLCOL[bt.cls]};font-weight:700">${POLNAME[bt.cls]}</td></tr>`;
+    steps.push({ name: "Bond polarity (electronegativity)", draw: { phase: "final", st: snap(), hl: "dipole", pol }, view: "bonds", vsepr: true,
+      tally: pol.types.map(bt => `${central}–${bt.el}: ${POLNAME[bt.cls]}`).join(" · "),
+      text: `Each bond is a tug-of-war for the shared electrons. The atom with the higher <b>electronegativity (EN)</b> pulls harder and gets a partial negative charge (δ−); the other atom becomes δ+.<table>${pol.types.map(enRow).join("")}</table><p class="sv-note">ΔEN under 0.4: nonpolar bond · 0.4 to 1.7: polar bond · over 1.7: very polar.</p>${pol.anyPolar ? "The arrows point toward the atom that pulls harder (δ−). The + on the tail marks the δ+ end." : "No bond has a big enough difference to be polar."}` });
+    steps.push({ name: "Molecular polarity: do the pulls cancel?", draw: { phase: "final", st: snap(), hl: "dipole", pol, net: true }, view: "polar", vsepr: true,
+      tally: `${order.map(el => el + toSub(atoms[el])).join("")}${supCharge(charge)} is ${pol.polar ? "POLAR" : "NONPOLAR"}`,
+      text: `<div class="pol ${pol.polar ? "pol-yes" : "pol-no"}">${pol.polar ? "POLAR" : "NONPOLAR"}<span>${pol.polar ? "Unequal pulls: they don't cancel" : "Equal pulls: they cancel"}</span></div>${pol.why}${charge ? `<p class="sv-note">This is an ion. Polarity questions are usually about neutral molecules, but the same reasoning applies.</p>` : ""}` });
     const pretty = order.map(el => el + toSub(atoms[el])).join("") + supCharge(charge);
-    return { steps, central, outer, charge, pretty, b, e, bonds: st.bonds, raw };
+    return { steps, central, outer, charge, pretty, b, e, bonds: st.bonds, raw, perm: pol.perm, pol };
   }
 
   // ---------- 2D Lewis drawing ----------
@@ -624,12 +684,12 @@
       const preset = n === 2 && st.clp === 3 ? [90, 230, 310] : n === 3 && finalClp >= 1 && st.clp === 2 ? [60, 120] : null;
       for (let k = 0; k < st.clp; k++) { const a = preset ? preset[k] * Math.PI / 180 : freeDir(centerUsed); centerUsed.push(a); g += dots(0, 0, a, 30, phase === "center" ? acc : ink); }
     }
-    if (d.fc && phase === "final") {
+    if (d.fc && phase === "final" && d.hl !== "dipole") {
       const lab = (x, y, q, used) => { if (!q) return ""; const a = freeDir(used, [45, 135, 315, 225, 90, 270, 0, 180].map(t => t * Math.PI / 180)); return `<text x="${(x + 27 * Math.cos(a)).toFixed(1)}" y="${(y - 27 * Math.sin(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="14" font-weight="700" fill="${acc}" font-family="${font}">${q > 0 ? "+" : "−"}${Math.abs(q) > 1 ? Math.abs(q) : ""}</text>`; };
       g += lab(0, 0, d.fc.c, centerUsed); sol.outer.forEach((el, i) => { g += lab(pos[i][0], pos[i][1], d.fc.o[i], outerUsed[i]); });
     }
     // VSEPR highlights: circle each domain on the central atom
-    if (d.hl && st) {
+    if (d.hl && d.hl !== "dipole" && st) {
       const bondCol = "#5b9bd5", lpCol = "#e3a21a", allCol = acc;
       const tag = (x, y, t, c) => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="13" font-weight="700" fill="${c}" font-family="${font}">${t}</text>`;
       let k = 0;
@@ -647,6 +707,31 @@
         g += `<circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="11" fill="${c}" fill-opacity="0.15" stroke="${c}" stroke-width="2"/>`;
         g += tag(ox + 20 * Math.cos(a), oy - 20 * Math.sin(a), d.hl === "split" ? "E" : String(k), c);
       });
+    }
+    // polarity: an arrow beside each polar bond pointing to the δ− atom, plus δ labels
+    if (d.hl === "dipole" && d.pol) {
+      const P = d.pol;
+      sol.outer.forEach((el, i) => {
+        const bt = P.bonds[i]; if (bt.cls === "non") return;
+        const [x, y] = pos[i], L = Math.hypot(x, y), ux = x / L, uy = y / L, px = -uy * 17, py = ux * 17;
+        const toOuter = bt.d > 0, c = POLCOL[bt.cls];
+        const a0 = toOuter ? 24 : L - 24, a1 = toOuter ? L - 28 : 28;
+        const x0 = ux * a0 + px, y0 = uy * a0 + py, x1 = ux * a1 + px, y1 = uy * a1 + py;
+        const dx = (x1 - x0) / Math.hypot(x1 - x0, y1 - y0), dy = (y1 - y0) / Math.hypot(x1 - x0, y1 - y0);
+        g += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${c}" stroke-width="2.4"/>`;
+        g += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} l ${(-dx * 9 - dy * 5).toFixed(1)} ${(-dy * 9 + dx * 5).toFixed(1)} M ${x1.toFixed(1)} ${y1.toFixed(1)} l ${(-dx * 9 + dy * 5).toFixed(1)} ${(-dy * 9 - dx * 5).toFixed(1)}" stroke="${c}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
+        const tx = x0 + dx * 7, ty = y0 + dy * 7;
+        g += `<line x1="${(tx - dy * 6).toFixed(1)}" y1="${(ty + dx * 6).toFixed(1)}" x2="${(tx + dy * 6).toFixed(1)}" y2="${(ty - dx * 6).toFixed(1)}" stroke="${c}" stroke-width="2.4"/>`;
+        const a = freeDir(outerUsed[i], [45, 135, 315, 225, 90, 270].map(t => t * Math.PI / 180));
+        g += `<text x="${(x + 29 * Math.cos(a)).toFixed(1)}" y="${(y - 29 * Math.sin(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="700" fill="${c}" font-family="${font}">δ${bt.d > 0 ? "−" : "+"}</text>`;
+      });
+      const signs = P.bonds.filter(bt => bt.cls !== "non").map(bt => Math.sign(bt.d));
+      if (signs.length && signs.every(v => v === signs[0])) {
+        const a = freeDir(centerUsed, [315, 45, 225, 135, 270, 90].map(t => t * Math.PI / 180));
+        g += `<text x="${(31 * Math.cos(a)).toFixed(1)}" y="${(-31 * Math.sin(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="700" fill="${POLCOL.polar}" font-family="${font}">δ${signs[0] > 0 ? "+" : "−"}</text>`;
+      }
+      // lopsided lone pairs are what make the molecule polar: ring them
+      if (d.net && P.lopsided) centerUsed.slice(bondDirC.length).forEach(a => { g += `<circle cx="${(30 * Math.cos(a)).toFixed(1)}" cy="${(-30 * Math.sin(a)).toFixed(1)}" r="11" fill="none" stroke="#ff6b6b" stroke-width="2"/>`; });
     }
     // center the molecule and fit the ion brackets to it
     const xs = [0, ...pos.map(p => p[0])], ys = [0, ...pos.map(p => p[1])];
@@ -692,7 +777,7 @@
     const dirs = relax(slots, slots.map((_, i) => lpIdx.has(i)), true).map(v => new THREE.Vector3(...v).normalize());
     const UPV = new THREE.Vector3(0, 1, 0);
     bondSlots.forEach((si, k) => {
-      const el = sol.outer[k], ord = sol.bonds[k], d = dirs[si];
+      const oi = sol.perm ? sol.perm[k] : k, el = sol.outer[oi], ord = sol.bonds[oi], d = dirs[si];
       const atom = new THREE.Mesh(new THREE.SphereGeometry(el === "H" ? 0.22 : 0.3, 28, 20), new THREE.MeshPhongMaterial({ color: CPK[el] ?? X_COL, shininess: 60 }));
       atom.position.copy(d).multiplyScalar(BOND_L); M.g.add(atom); M.labels.push({ p: atom.position.clone(), t: el });
       const perp = new THREE.Vector3(0, 0, 1); if (Math.abs(d.z) > 0.9) perp.set(1, 0, 0); perp.cross(d).normalize();
@@ -716,8 +801,30 @@
       const perp = new THREE.Vector3(0, 0, 1); if (Math.abs(d.z) > 0.9) perp.set(1, 0, 0); perp.cross(d).normalize().multiplyScalar(0.1);
       [1, -1].forEach(sg => { const dot = new THREE.Mesh(geo.dot, new THREE.MeshBasicMaterial({ color: 0xfff1c4 })); dot.position.copy(d).multiplyScalar(0.85).addScaledVector(perp, sg); M.g.add(dot); });
     });
+    // polarity views: a pull arrow beside each polar bond (toward δ−), and the net dipole when they don't cancel
+    if ((view === "bonds" || view === "polar") && sol.pol) {
+      const P = sol.pol, net = new THREE.Vector3();
+      bondSlots.forEach((si, k) => {
+        const oi = sol.perm ? sol.perm[k] : k, bt = P.bonds[oi], d = dirs[si];
+        net.addScaledVector(d, bt.d);
+        if (bt.cls === "non") return;
+        const perp = new THREE.Vector3(0, 0, 1); if (Math.abs(d.z) > 0.9) perp.set(1, 0, 0); perp.cross(d).normalize().multiplyScalar(0.3);
+        const a = d.clone().multiplyScalar(0.45).add(perp), z = d.clone().multiplyScalar(BOND_L - 0.4).add(perp);
+        arrow3(bt.d > 0 ? a : z, bt.d > 0 ? z : a, POLCOL[bt.cls], 0.035 + 0.03 * Math.min(2, bt.a));
+        M.labels.push({ p: d.clone().multiplyScalar(BOND_L + 0.42), t: "δ" + (bt.d > 0 ? "−" : "+"), cls: "dl" });
+      });
+      if (view === "polar") {
+        if (P.polar) {
+          let v = net.clone();
+          if (v.length() < 0.15) { v.set(0, 0, 0); [...lpIdx].forEach(si => v.add(dirs[si])); if (v.length() < 1e-3) v.set(0, 0, 1); }
+          v.normalize();
+          arrow3(v.clone().multiplyScalar(-0.2), v.clone().multiplyScalar(2.3), "#c792ea", 0.07);
+          M.labels.push({ p: v.clone().multiplyScalar(2.6), t: "net dipole", cls: "net" });
+        } else M.labels.push({ p: new THREE.Vector3(0, 0, -2.2), t: "pulls cancel", cls: "cancel" });
+      }
+    }
     // one angle label (shape view only)
-    if (b >= 2 && view !== "eg") {
+    if (b >= 2 && view !== "eg" && view !== "bonds" && view !== "polar") {
       const info = shapeInfo(b, e);
       let pick = null;
       for (let i = 0; i < bondSlots.length; i++) for (let j = i + 1; j < bondSlots.length; j++) {
@@ -734,6 +841,14 @@
         M.labels.push({ p: arc[10].clone().multiplyScalar(1.35), t: (info.lab && info.lab[kk]) || kk + "°", cls: "ang" });
       }
     }
+  }
+  function arrow3(from, to, color, r) {
+    const dir = to.clone().sub(from), len = dir.length(); dir.normalize();
+    const head = Math.min(0.24, len * 0.3), mat = new THREE.MeshBasicMaterial({ color });
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len - head, 12), mat);
+    shaft.position.copy(from).addScaledVector(dir, (len - head) / 2); shaft.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); M.g.add(shaft);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r * 2.2, head, 16), mat);
+    cone.position.copy(from).addScaledVector(dir, len - head / 2); cone.quaternion.copy(shaft.quaternion); M.g.add(cone);
   }
   function frame3D() {
     if (M.ok && M.vis && M.show) {
@@ -774,7 +889,8 @@
     M.show = !!view; $("sv3wait").hidden = !!view; $("svOpen").disabled = !last;
     if (view && M.view !== view + sol.raw) { build3D(sol, view); M.view = view + sol.raw; }
     const sub = `<span>${sn} domain${sn === 1 ? "" : "s"} (${sol.b} bond${sol.b === 1 ? "" : "s"}, ${sol.e} lone pair${sol.e === 1 ? "" : "s"}) · ${sol.pretty}</span>`;
-    $("sv3over").innerHTML = !view ? "" : view === "eg" ? (sn >= 2 ? `${titleCase(EG[sn])}` : "Linear") + sub : viewTitle(sol.b, sol.e) + sub;
+    const polTitle = sol.pol ? `<b style="color:${sol.pol.polar ? "#ff6b6b" : "#4cc472"}">${sol.pol.polar ? "Polar" : "Nonpolar"}</b> · ` : "";
+    $("sv3over").innerHTML = !view ? "" : view === "eg" ? (sn >= 2 ? `${titleCase(EG[sn])}` : "Linear") + sub : view === "polar" ? polTitle + viewTitle(sol.b, sol.e) + sub : viewTitle(sol.b, sol.e) + sub;
     if (!view && M.ok) { $("sv3lab").innerHTML = ""; M.r.clear(); }
     $("svPrev").disabled = SV.i === 0; $("svNext").disabled = SV.i === sol.steps.length - 1; $("svAll").disabled = false;
   }

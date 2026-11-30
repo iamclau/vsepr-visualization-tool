@@ -31,6 +31,8 @@ Type a molecule with one central atom (SF4, NO3-, NH4+, SO4^2-…) and step thro
 8. Count electron domains: each domain on the central atom is circled and numbered
 9. Domains → first name (electron geometry), shown in 3D with ghost spheres where the lone pairs point
 10. Bonded atoms (X) vs. lone pairs (E) → second name (molecular shape), e.g. "Trigonal Bipyramidal – Seesaw"
+11. Bond polarity: electronegativity difference (ΔEN) for each bond, with δ+/δ− labels and pull arrows
+12. Molecular polarity: do the pulls cancel? Shown as POLAR or NONPOLAR, with the net dipole arrow in 3D when they don't
 
 The 2D Lewis drawing updates at every step, with a running electron tally.
 
@@ -53,7 +55,8 @@ Tested on more than 50 molecules and ions, including CO₂, H₂O, NH₃, SO₂,
 | Domain positions | Ideal geometries for 2–6 domains; lone pairs take equatorial positions (5 domains) and opposite positions (6 domains) |
 | Lone-pair squeeze | Domains repel on a sphere with weights lone pair–lone pair > lone pair–bond > bond–bond (1.6 : 1.25 : 1) |
 | Angle labels | Textbook values (e.g. ≈107° for NH₃), not the model's computed angles |
-| Polarity | Assumes all outer atoms are the same element |
+| Bond polarity | Pauling electronegativity difference: under 0.4 nonpolar, 0.4–1.7 polar, over 1.7 very polar |
+| Molecular polarity | Polar if lone pairs make the shape lopsided, or if the bond pulls (ΔEN × bond direction) don't add to zero; mixed outer atoms take their most balanced arrangement (e.g. F axial in PCl₃F₂). The chart's facts panel assumes identical outer atoms |
 
 Limits: one central atom only, and the solver follows the octet rule first (some textbooks prefer expanded-octet structures for ions like SO₄²⁻). The 3D shapes show geometry, not real atom sizes or bond lengths.
 
