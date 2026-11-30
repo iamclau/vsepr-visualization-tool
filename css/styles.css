@@ -153,7 +153,6 @@ body.noscroll { overflow: hidden; }
 
 /* ===== Polarity ===== */
 .pol { display: flex; width: fit-content; flex-direction: column; font-size: 1.5rem; font-weight: 700; letter-spacing: 0.04em; padding: 6px 14px; border-radius: 8px; margin-bottom: 8px; border: 2px solid; }
-.pol span { font-size: 0.85rem; font-weight: 400; letter-spacing: 0; }
 .pol-yes { color: #ff6b6b; border-color: #ff6b6b; background: rgba(255,107,107,0.1); }
 .pol-no { color: #4cc472; border-color: #4cc472; background: rgba(76,196,114,0.1); }
 .labels span.dl { color: #f0a04e; background: none; font-size: 0.9rem; }

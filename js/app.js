@@ -621,7 +621,7 @@
       text: `Each bond is a tug-of-war for the shared electrons. The atom with the higher <b>electronegativity (EN)</b> pulls harder and gets a partial negative charge (δ−); the other atom becomes δ+.<table>${pol.types.map(enRow).join("")}</table><p class="sv-note">ΔEN under 0.4: nonpolar bond · 0.4 to 1.7: polar bond · over 1.7: very polar.</p>${pol.anyPolar ? "The arrows point toward the atom that pulls harder (δ−). The + on the tail marks the δ+ end." : "No bond has a big enough difference to be polar."}` });
     steps.push({ name: "Molecular polarity: do the pulls cancel?", draw: { phase: "final", st: snap(), hl: "dipole", pol, net: true }, view: "polar", vsepr: true,
       tally: `${order.map(el => el + toSub(atoms[el])).join("")}${supCharge(charge)} is ${pol.polar ? "POLAR" : "NONPOLAR"}`,
-      text: `<div class="pol ${pol.polar ? "pol-yes" : "pol-no"}">${pol.polar ? "POLAR" : "NONPOLAR"}<span>${pol.polar ? "Unequal pulls: they don't cancel" : "Equal pulls: they cancel"}</span></div>${pol.why}${charge ? `<p class="sv-note">This is an ion. Polarity questions are usually about neutral molecules, but the same reasoning applies.</p>` : ""}` });
+      text: `<div class="pol ${pol.polar ? "pol-yes" : "pol-no"}">${pol.polar ? "POLAR" : "NONPOLAR"}</div>${pol.why}${charge ? `<p class="sv-note">This is an ion. Polarity questions are usually about neutral molecules, but the same reasoning applies.</p>` : ""}` });
     const pretty = order.map(el => el + toSub(atoms[el])).join("") + supCharge(charge);
     return { steps, central, outer, charge, pretty, b, e, bonds: st.bonds, raw, perm: pol.perm, pol };
   }
@@ -713,16 +713,17 @@
       const P = d.pol;
       sol.outer.forEach((el, i) => {
         const bt = P.bonds[i]; if (bt.cls === "non") return;
-        const [x, y] = pos[i], L = Math.hypot(x, y), ux = x / L, uy = y / L, px = -uy * 17, py = ux * 17;
+        const [x, y] = pos[i], L = Math.hypot(x, y), ux = x / L, uy = y / L;
+        let px = -uy * 17, py = ux * 17; if (py > 0.5 || (Math.abs(py) <= 0.5 && px < 0)) { px = -px; py = -py; }
         const toOuter = bt.d > 0, c = POLCOL[bt.cls];
-        const a0 = toOuter ? 24 : L - 24, a1 = toOuter ? L - 28 : 28;
+        const a0 = toOuter ? 38 : L - 26, a1 = toOuter ? L - 28 : 40;
         const x0 = ux * a0 + px, y0 = uy * a0 + py, x1 = ux * a1 + px, y1 = uy * a1 + py;
         const dx = (x1 - x0) / Math.hypot(x1 - x0, y1 - y0), dy = (y1 - y0) / Math.hypot(x1 - x0, y1 - y0);
         g += `<line x1="${x0.toFixed(1)}" y1="${y0.toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${c}" stroke-width="2.4"/>`;
         g += `<path d="M ${x1.toFixed(1)} ${y1.toFixed(1)} l ${(-dx * 9 - dy * 5).toFixed(1)} ${(-dy * 9 + dx * 5).toFixed(1)} M ${x1.toFixed(1)} ${y1.toFixed(1)} l ${(-dx * 9 + dy * 5).toFixed(1)} ${(-dy * 9 - dx * 5).toFixed(1)}" stroke="${c}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`;
         const tx = x0 + dx * 7, ty = y0 + dy * 7;
         g += `<line x1="${(tx - dy * 6).toFixed(1)}" y1="${(ty + dx * 6).toFixed(1)}" x2="${(tx + dy * 6).toFixed(1)}" y2="${(ty - dx * 6).toFixed(1)}" stroke="${c}" stroke-width="2.4"/>`;
-        const a = freeDir(outerUsed[i], [45, 135, 315, 225, 90, 270].map(t => t * Math.PI / 180));
+        const a = freeDir(outerUsed[i], [315, 225, 270, 45, 135, 90].map(t => t * Math.PI / 180));
         g += `<text x="${(x + 29 * Math.cos(a)).toFixed(1)}" y="${(y - 29 * Math.sin(a)).toFixed(1)}" text-anchor="middle" dominant-baseline="central" font-size="15" font-weight="700" fill="${c}" font-family="${font}">δ${bt.d > 0 ? "−" : "+"}</text>`;
       });
       const signs = P.bonds.filter(bt => bt.cls !== "non").map(bt => Math.sign(bt.d));
@@ -808,7 +809,8 @@
         const oi = sol.perm ? sol.perm[k] : k, bt = P.bonds[oi], d = dirs[si];
         net.addScaledVector(d, bt.d);
         if (bt.cls === "non") return;
-        const perp = new THREE.Vector3(0, 0, 1); if (Math.abs(d.z) > 0.9) perp.set(1, 0, 0); perp.cross(d).normalize().multiplyScalar(0.3);
+        const ref = Math.abs(d.z) > 0.9 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1);
+        const perp = ref.clone().addScaledVector(d, -ref.dot(d)).normalize().multiplyScalar(0.3);
         const a = d.clone().multiplyScalar(0.45).add(perp), z = d.clone().multiplyScalar(BOND_L - 0.4).add(perp);
         arrow3(bt.d > 0 ? a : z, bt.d > 0 ? z : a, POLCOL[bt.cls], 0.035 + 0.03 * Math.min(2, bt.a));
         M.labels.push({ p: d.clone().multiplyScalar(BOND_L + 0.42), t: "δ" + (bt.d > 0 ? "−" : "+"), cls: "dl" });
